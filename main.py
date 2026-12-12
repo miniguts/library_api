@@ -3,11 +3,8 @@ from sqlalchemy.orm import Session
 import uvicorn
 
 from app import schemas, crud, auth, database, models
-from app.database import engine
 from app.routers import readers, books, auth_router
 
-
-database.Base.metadata.create_all(bind=engine)
 
 app = FastAPI()
 
@@ -26,8 +23,11 @@ def borrow_book(
 
 
 @app.post("/return/", tags=['Readers'])
-def return_book(request: schemas.ReturnRequest,
-                db: Session = Depends(auth.get_current_user)):
+def return_book(
+    request: schemas.ReturnRequest,
+    db: Session = Depends(database.get_db),
+    user: models.User = Depends(auth.get_current_user)
+):
     return crud.return_book(db, request.book_id, request.reader_id)
 
 

@@ -92,11 +92,11 @@ def borrow_book(db: Session, book_id: int, reader_id: int):
 
 def return_book(db: Session, book_id: int, reader_id: int):
     borrowing = (
-        db.query(models.Book)
+        db.query(models.BorrowedBook)
         .filter(
-            models.Book.book_id == book_id,
-            models.Book.reader_id == reader_id,
-            models.Book.return_date.is_(None),
+            models.BorrowedBook.book_id == book_id,
+            models.BorrowedBook.reader_id == reader_id,
+            models.BorrowedBook.return_date.is_(None),
         )
         .first()
     )
@@ -109,7 +109,7 @@ def return_book(db: Session, book_id: int, reader_id: int):
 
     borrowing.return_date = datetime.now(timezone.utc)
 
-    book = db.query(models.Book).get(book_id)
+    book = db.get(models.Book, book_id)
     if book:
         book.copies += 1
 

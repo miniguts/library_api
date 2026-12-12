@@ -106,3 +106,54 @@ def test_protected_with_token():
     headers = {"Authorization": f"Bearer {token}"}
     res = client.get("/readers/", headers=headers)
     assert res.status_code == 200
+
+
+def create_reader_and_book(headers, email, copies=1):
+    reader = client.post(
+        "/readers/",
+        json={"name": "Reader", "email": email},
+        headers=headers,
+    ).json()
+    book = client.post(
+        "/books/",
+        json={"title": "Returnable", "author": "Author", "copies": copies},
+        headers=headers,
+    ).json()
+    return {"book_id": book["id"], "reader_id": reader["id"]}
+
+
+def test_return_book_restores_copy():
+    headers = {"Authorization": f"Bearer {get_token('ret1@mail.com')}"}
+    loan = create_reader_and_book(headers, "reader-ret1@mail.com")
+
+    assert client.post("/borrow/", json=loan, headers=headers).is_success
+    assert client.get(f"/books/{loan['book_id']}").json()["copies"] == 0
+
+    res = client.post("/return/", json=loan, headers=headers)
+    assert res.status_code == 200
+    assert client.get(f"/books/{loan['book_id']}").json()["copies"] == 1
+
+
+def test_return_book_twice():
+    headers = {"Authorization": f"Bearer {get_token('ret2@mail.com')}"}
+    loan = create_reader_and_book(headers, "reader-ret2@mail.com")
+
+    client.post("/borrow/", json=loan, headers=headers)
+    assert client.post("/return/", json=loan, headers=headers).is_success
+
+    res = client.post("/return/", json=loan, headers=headers)
+    assert res.status_code == 404
+    assert client.get(f"/books/{loan['book_id']}").json()["copies"] == 1
+
+
+def test_return_not_borrowed_book():
+    headers = {"Authorization": f"Bearer {get_token('ret3@mail.com')}"}
+    loan = create_reader_and_book(headers, "reader-ret3@mail.com")
+
+    res = client.post("/return/", json=loan, headers=headers)
+    assert res.status_code == 404
+
+
+def test_return_without_token():
+    res = client.post("/return/", json={"book_id": 1, "reader_id": 1})
+    assert res.status_code == 401

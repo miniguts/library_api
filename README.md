@@ -4,36 +4,41 @@ REST API для управления библиотекой: книги, чит�
 
 ---
 
-## 🚀 Как запустить
-
-1. **Создай `.env` файл** в корне проекта:
-
-```
-SECRET_KEY=your-secret-key
-db_user=postgres
-db_password=yourpassword
-db_host=localhost
-db_port=5432
-db_name=library
-```
-
-2. **Установи зависимости**:
+## 🐳 Запуск в Docker
 
 ```bash
+cp .env.example .env      # замените SECRET_KEY и DB_PASSWORD
+docker compose up --build
+```
+
+Документация API откроется на http://127.0.0.1:8000/docs. Миграции применяются при старте контейнера.
+
+---
+
+## 🚀 Запуск без Docker
+
+Нужны Python 3.11 и запущенный PostgreSQL.
+
+```bash
+cp .env.example .env      # укажите доступ к своей базе
 pip install -r requirements.txt
-```
-
-3. **Прогон миграций Alembic**:
-
-```bash
 alembic upgrade head
-```
-
-4. **Запусти сервер**:
-
-```bash
 python main.py
 ```
+
+Если база создана старой версией проекта и таблицы в ней уже есть, вместо `alembic upgrade head` один раз выполните `alembic stamp --purge head`.
+
+---
+
+## ✅ Тесты и CI
+
+```bash
+python -m pytest
+```
+
+Тестам нужен файл `.env`, но не нужен PostgreSQL: они работают на SQLite.
+
+GitHub Actions на каждый push в `main` и pull request проверяет стиль, запускает тесты, применяет миграции к чистой базе, затем собирает и запускает контейнеры.
 
 ---
 

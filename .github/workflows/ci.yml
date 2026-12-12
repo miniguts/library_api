@@ -1,0 +1,64 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: library
+          POSTGRES_USER: library
+          POSTGRES_PASSWORD: ci-password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U library"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    env:
+      DB_HOST: localhost
+      DB_PORT: 5432
+      DB_NAME: library
+      DB_USER: library
+      DB_PASSWORD: ci-password
+      SECRET_KEY: ci-secret
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - run: pip install -r requirements.txt flake8==7.3.0
+      - name: Стиль кода
+        run: flake8 app main.py tests
+      - name: Тесты
+        run: python -m pytest
+      - name: Миграции на чистой базе совпадают с моделями
+        run: |
+          alembic upgrade head
+          alembic check
+
+  docker:
+    # Запускается только после успешных тестов
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: cp .env.example .env
+      - name: Сборка и запуск
+        run: docker compose up --build --detach --wait --wait-timeout 120
+      - name: API отвечает
+        run: curl --fail --silent http://127.0.0.1:8000/books/
+      - name: Логи при ошибке
+        if: failure()
+        run: docker compose logs
